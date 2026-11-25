@@ -3,7 +3,7 @@
 Cada integrante agrega SU línea (una persona a la vez: pull, editar, commit, push).
 
 | Nombre | Matrícula | Usuario de GitHub | Mi parte del proyecto |
-|---|---|---|---|
+|Rodrigo Guerrero|A07065215|A07065215|ccapitan: repositorio, tablero y publicación|
 |  |  |  |  |
 
 ## Frase del equipo
