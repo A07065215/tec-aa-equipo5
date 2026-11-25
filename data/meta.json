@@ -1,0 +1,18 @@
+{
+ "periodo": "Jan 2024 – Dec 2025",
+ "meses_seg": 24,
+ "metodo_rec": "Popularidad",
+ "estabilidad": {
+  "Alto ticket, calzado": 0.7608382987466612,
+  "Casual y accesorios, bajo ticket": 0.8733862959285005,
+  "Fitness, baja frecuencia": 0.8498184333390973,
+  "Leales frecuentes": 0.5697518443997317,
+  "Posible pérdida": 0.7860517435320585,
+  "Sensibles al descuento": 0.705361534677816
+ },
+ "estabilidad_azar": 0.18849697671419277,
+ "lift_lightgbm": 1.1386168649244952,
+ "lift_frecuencia": 1.0593886537777633,
+ "extra_por_1000": 11.988201623736932,
+ "pct_lista": 0.2
+}

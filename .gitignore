@@ -1,0 +1,17 @@
+# Entorno de Python que crean ejecutar_mac.command / ejecutar_windows.bat
+.venv/
+venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Secretos (no se suben nunca)
+.streamlit/secrets.toml
+.env
+
+# Datos crudos descomprimidos (ya van en modelo/*.zip)
+modelo/*.csv
+!modelo/asignacion_experimentos_equipo5.csv
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
