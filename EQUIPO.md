@@ -4,7 +4,7 @@ Cada integrante agrega SU línea (una persona a la vez: pull, editar, commit, pu
 
 | Nombre | Matrícula | Usuario de GitHub | Mi parte del proyecto |
 |Rodrigo Guerrero|A07065215|A07065215|ccapitan: repositorio, tablero y publicación|
-|  |  |  |  |
+|Rodrigo Vivar   | A01286187  | A01286187 | Dashboard descriptivo |
 
 ## Frase del equipo
 (aquí se provoca el conflicto del Ejercicio 7)
