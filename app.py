@@ -132,6 +132,11 @@ def kpi(col, valor, etiqueta, sufijo='', ayuda=None, delta=None, menos_es_mejor=
 @st.cache_data
 def cargar():
     lineas = pd.read_parquet(f'{DATOS}/ventas_desc.parquet')
+        # El archivo 2025 viene cortado en el límite de filas de Excel:
+    # comparar 2024 solo con el mismo rango de transacciones
+    id_num = lineas['transaction_id'].astype(str).str[-7:].astype(int)
+    tope = id_num[lineas['fecha'].dt.year == 2025].max()
+    lineas = lineas[(lineas['fecha'].dt.year != 2024) | (id_num <= tope)].reset_index(drop=True)
     lineas['region'] = lineas['region'].astype(object).fillna('Sin región').astype(str)
     lineas['categoria'] = lineas['category'].astype(str).map(CATEG_ES).fillna(lineas['category'].astype(str))
     lineas['anio'] = lineas['fecha'].dt.year
