@@ -7,6 +7,7 @@ Cada integrante agrega SU línea (una persona a la vez: pull, editar, commit, pu
 |Rodrigo Vivar   | A01286187  | A01286187 | Dashboard descriptivo |
 |Javier Luis Castillo | A01658415 | javierlcastillo | Dashboard Descriptivo y pitch |
 |María Andrea Lira | A00227574 | maandrealira | Modelos de ML y mejoras |
+|Rafael Eugenio Navarro Morales | A01178053 | reugenionavarro | Dashboard ML|
 
 ## Frase del equipo
 (aquí se provoca el conflicto del Ejercicio 7)
