@@ -121,6 +121,23 @@ table.tab tr:first-child {height: 1px;}
 .st-key-p1a > .stElementContainer:has(table.tab) {flex: 0 0 auto !important;}
 .st-key-p1a .stElementContainer div:has(table.tab), .st-key-p1a table.tab {height: auto !important;}
 .st-key-p1a td:first-child {white-space: normal;}
+
+/* ---- Responsivo: cuando no cabe (barra lateral abierta o pantalla chica), las tarjetas bajan de renglón ---- */
+div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"] :is(.st-key-d1a, .st-key-d2a, .st-key-p1a, .st-key-p2a)),
+div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"] [class*="st-key-kpi_"]) {
+    flex-wrap: wrap !important;
+}
+/* Ancho mínimo de cada tarjeta antes de bajar al siguiente renglón */
+div[data-testid="stColumn"]:has(.st-key-p1a) {min-width: min(100%, 640px) !important;}
+div[data-testid="stColumn"]:has(.st-key-p1b) {min-width: min(100%, 480px) !important;}
+div[data-testid="stColumn"]:has(:is(.st-key-d1a, .st-key-d1b)) {min-width: min(100%, 440px) !important;}
+div[data-testid="stColumn"]:has(:is(.st-key-d2a, .st-key-d2b, .st-key-d2c, .st-key-p2a, .st-key-p2b, .st-key-p2c)) {
+    min-width: min(100%, 380px) !important;}
+div[data-testid="stColumn"]:has(> div [class*="st-key-kpi_"]) {min-width: min(100%, 190px) !important;}
+/* La tabla nunca se sale de su tarjeta: las etiquetas de productos bajan de renglón y, si aun así no cabe, scroll */
+td.pills {white-space: normal !important;}
+.pill {white-space: nowrap;}
+.st-key-p1a .stElementContainer div:has(> table.tab), .st-key-p2b .stElementContainer div:has(> table.tab) {overflow-x: auto;}
 </style>""", unsafe_allow_html=True)
 
 CFG = {'displayModeBar': False}
@@ -210,6 +227,12 @@ def grafica_descuento(tk, alto):
     return fig
 
 
+def limpiar_filtros(claves):
+    """Botón 'Borrar filtros': quita lo elegido en los filtros y en las gráficas, y vuelven a su valor inicial."""
+    for c in claves:
+        st.session_state.pop(c, None)
+
+
 # ---------------------------------------------------------------------
 # Selector de tablero
 # ---------------------------------------------------------------------
@@ -235,10 +258,12 @@ if tablero.startswith('Descriptivo'):
             st.session_state['f_region'] = nueva
 
     st.sidebar.markdown('#### Filtros')
-    anio = st.sidebar.selectbox('Año', anios[::-1])
+    anio = st.sidebar.selectbox('Año', anios[::-1], key='d_anio')
     f_region = st.sidebar.selectbox('Región', ['Todas'] + regiones, key='f_region')
-    f_cat = st.sidebar.selectbox('Categoría', ['Todas'] + sorted(LINEAS['categoria'].unique()))
-    f_temp = st.sidebar.selectbox('Temporada', ['Todas', 'Invierno', 'Primavera', 'Verano', 'Otoño'])
+    f_cat = st.sidebar.selectbox('Categoría', ['Todas'] + sorted(LINEAS['categoria'].unique()), key='d_cat')
+    f_temp = st.sidebar.selectbox('Temporada', ['Todas', 'Invierno', 'Primavera', 'Verano', 'Otoño'], key='d_temp')
+    st.sidebar.button('Borrar filtros', icon=':material/filter_alt_off:', width='stretch', on_click=limpiar_filtros,
+                      args=(['d_anio', 'f_region', 'd_cat', 'd_temp', 'mapa', '_firma_mapa'],))
     st.sidebar.caption('Tip: da clic en un estado del mapa para filtrar todo el tablero por su región.')
 
     def filtrar(df, con_region=True):
@@ -404,11 +429,12 @@ HIT_METODO = {'LightGBM': 'hit_lightgbm', 'Filtrado colaborativo (ítems)': 'hit
 ESTABLES = {s for s, v in META['estabilidad'].items() if v >= 2 * META['estabilidad_azar']}
 
 st.sidebar.markdown('#### Filtros')
-f_seg = st.sidebar.selectbox('Segmento', ['Todos'] + SEGMENTOS, format_func=corto)
+f_seg = st.sidebar.selectbox('Segmento', ['Todos'] + SEGMENTOS, format_func=corto, key='p_seg')
 
 
 def filtro(etiqueta, columna):
-    return st.sidebar.selectbox(etiqueta, ['Todos'] + sorted(clientes[columna].dropna().unique()))
+    return st.sidebar.selectbox(etiqueta, ['Todos'] + sorted(clientes[columna].dropna().unique()),
+                                key=f'p_{columna}')
 
 
 f_zona = filtro('Zona', 'Zona_geografica')
@@ -417,7 +443,10 @@ f_canal = filtro('Canal preferido', 'Canal_preferido')
 f_catc = filtro('Categoría de cliente', 'Categoria_cliente')
 f_desc = filtro('Uso de descuento', 'Uso_descuentos')
 f_sub = st.sidebar.selectbox('Subcategoría que compró', ['Todos'] + SUBCATS,
-                             format_func=lambda s: SUBCAT_ES.get(s, s))
+                             format_func=lambda s: SUBCAT_ES.get(s, s), key='p_sub')
+st.sidebar.button('Borrar filtros', icon=':material/filter_alt_off:', width='stretch', on_click=limpiar_filtros,
+                  args=(['p_seg', 'p_Zona_geografica', 'p_Genero', 'p_Canal_preferido', 'p_Categoria_cliente',
+                         'p_Uso_descuentos', 'p_sub', 'graf_grupos'],))
 st.sidebar.caption('Tip: da clic en una barra de "Grupos de clientes" para filtrar todo el tablero por ese grupo '
                    '(doble clic para quitarlo).')
 
