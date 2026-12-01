@@ -227,10 +227,20 @@ def grafica_descuento(tk, alto):
     return fig
 
 
-def limpiar_filtros(claves):
-    """Botón 'Borrar filtros': quita lo elegido en los filtros y en las gráficas, y vuelven a su valor inicial."""
-    for c in claves:
-        st.session_state.pop(c, None)
+def limpiar_filtros(valores):
+    """Botón 'Borrar filtros'.
+    - Filtros de la barra lateral: se les asigna su valor inicial (así también se actualiza lo que se ve en el menú).
+    - Selección en el mapa y en la gráfica de grupos: se cambia la key de esas gráficas para que se dibujen de nuevo
+      sin nada seleccionado (una gráfica no se puede limpiar asignándole un valor)."""
+    for clave, valor in valores.items():
+        st.session_state[clave] = valor
+    st.session_state.pop('_firma_mapa', None)
+    st.session_state['reinicio'] = st.session_state.get('reinicio', 0) + 1
+
+
+def clave_grafica(nombre):
+    """Key de una gráfica seleccionable; cambia cada vez que se borran los filtros."""
+    return f'{nombre}_{st.session_state.get("reinicio", 0)}'
 
 
 # ---------------------------------------------------------------------
@@ -248,7 +258,7 @@ if tablero.startswith('Descriptivo'):
     regiones = sorted(LINEAS['region'].astype(str).unique())
 
     # Clic en el mapa: se convierte en el filtro de región (antes de dibujar el filtro)
-    ev = st.session_state.get('mapa')
+    ev = st.session_state.get(clave_grafica('mapa'))
     puntos = (ev or {}).get('selection', {}).get('points', []) if ev else []
     firma = tuple(p.get('location') for p in puntos if p.get('location'))
     if firma and firma != st.session_state.get('_firma_mapa'):
@@ -263,7 +273,7 @@ if tablero.startswith('Descriptivo'):
     f_cat = st.sidebar.selectbox('Categoría', ['Todas'] + sorted(LINEAS['categoria'].unique()), key='d_cat')
     f_temp = st.sidebar.selectbox('Temporada', ['Todas', 'Invierno', 'Primavera', 'Verano', 'Otoño'], key='d_temp')
     st.sidebar.button('Borrar filtros', icon=':material/filter_alt_off:', width='stretch', on_click=limpiar_filtros,
-                      args=(['d_anio', 'f_region', 'd_cat', 'd_temp', 'mapa', '_firma_mapa'],))
+                      args=({'d_anio': anios[-1], 'f_region': 'Todas', 'd_cat': 'Todas', 'd_temp': 'Todas'},))
     st.sidebar.caption('Tip: da clic en un estado del mapa para filtrar todo el tablero por su región.')
 
     def filtrar(df, con_region=True):
@@ -348,7 +358,7 @@ if tablero.startswith('Descriptivo'):
             fig.update_geos(fitbounds='locations', visible=False, bgcolor='rgba(0,0,0,0)')
             fig.update_layout(dragmode=False)
             st.plotly_chart(estilo(fig, None), height='stretch', on_select='rerun',
-                            selection_mode='points', key='mapa', config=CFG)
+                            selection_mode='points', key=clave_grafica('mapa'), config=CFG)
         else:
             s = por_reg.sort_values()
             fig = go.Figure(go.Bar(x=s.values / 1e6, y=[REGION_CORTA.get(r, r) for r in s.index], orientation='h',
@@ -445,8 +455,8 @@ f_desc = filtro('Uso de descuento', 'Uso_descuentos')
 f_sub = st.sidebar.selectbox('Subcategoría que compró', ['Todos'] + SUBCATS,
                              format_func=lambda s: SUBCAT_ES.get(s, s), key='p_sub')
 st.sidebar.button('Borrar filtros', icon=':material/filter_alt_off:', width='stretch', on_click=limpiar_filtros,
-                  args=(['p_seg', 'p_Zona_geografica', 'p_Genero', 'p_Canal_preferido', 'p_Categoria_cliente',
-                         'p_Uso_descuentos', 'p_sub', 'graf_grupos'],))
+                  args=({k: 'Todos' for k in ['p_seg', 'p_Zona_geografica', 'p_Genero', 'p_Canal_preferido',
+                                              'p_Categoria_cliente', 'p_Uso_descuentos', 'p_sub']},))
 st.sidebar.caption('Tip: da clic en una barra de "Grupos de clientes" para filtrar todo el tablero por ese grupo '
                    '(doble clic para quitarlo).')
 
@@ -463,7 +473,7 @@ if base.empty:
 
 
 def segmento_clic():
-    ev = st.session_state.get('graf_grupos')
+    ev = st.session_state.get(clave_grafica('graf_grupos'))
     if not ev:
         return None
     puntos = ev.get('selection', {}).get('points', [])
@@ -575,7 +585,7 @@ with c1.container(border=True, key='p2a'):
                      ticktext=[f'<b>{corto(s)}</b><br><span style="font-size:10px;color:#888">{s}</span>'
                                for s in dist.index])
     st.plotly_chart(estilo(fig, None), height='stretch', on_select='rerun', selection_mode='points',
-                    key='graf_grupos', config=CFG)
+                    key=clave_grafica('graf_grupos'), config=CFG)
 
 with c2.container(border=True, key='p2b'):
     st.markdown('#### Perfil de compra por grupo', help='Medianas de cada grupo. Verde = mejor que el promedio de los '
