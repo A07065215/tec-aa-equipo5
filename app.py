@@ -15,7 +15,8 @@ DATOS = Path(__file__).parent / 'data'
 # ---------------------------------------------------------------------
 SEGMENTOS = ['Sensibles al descuento', 'Posible pérdida', 'Leales frecuentes',
              'Alto ticket, calzado', 'Casual y accesorios, bajo ticket', 'Fitness, baja frecuencia']
-CORTO = {'Casual y accesorios, bajo ticket': 'Casual y accesorios'}
+# Nombre que se muestra de cada grupo; la descripción es el nombre original del modelo
+NOMBRE = {s: f'Grupo {i}' for i, s in enumerate(SEGMENTOS, start=1)}
 COLOR = {'Sensibles al descuento': '#E8913A', 'Posible pérdida': '#D65B5B', 'Leales frecuentes': '#4C72A8',
          'Alto ticket, calzado': '#7FB8B0', 'Casual y accesorios, bajo ticket': '#A87CA8',
          'Fitness, baja frecuencia': '#5FA35F'}
@@ -53,7 +54,13 @@ REGION_CORTA = {'Zona Metropolitana de Monterrey': 'ZM Monterrey', 'Zona Metropo
 
 
 def corto(s):
-    return CORTO.get(s, s)
+    """Nombre nuevo del grupo (se usa en filtros, simulador, gráfica y tablas)."""
+    return NOMBRE.get(s, s)
+
+
+def nombre_y_desc(s, tam='.7rem'):
+    """Nombre en negritas y, abajo, la descripción (el nombre original) en gris."""
+    return f'<b>{corto(s)}</b><br><span style="color:#888;font-size:{tam};font-weight:400">{s}</span>'
 
 
 def grupo_es(g):
@@ -85,7 +92,7 @@ td.promo {font-size:.72rem; color:#444; line-height:1.25;}
 table.tab th {text-align:left; color:#777; font-weight:500; padding:3px; border-bottom:1px solid #ddd;}
 table.tab td {padding:4px 3px; border-bottom:1px solid #f0f0f0; vertical-align:middle;}
 table.tab td:first-child {white-space:nowrap;}
-td.bueno {background:#E8F5E9; color:#2E7D32;}
+td.bueno {background:#B9E4BC; color:#1B5E20; font-weight:600;}
 td.malo {background:#FDECEA; color:#C62828;}
 .badge {display:inline-block; padding:1px 8px; border-radius:10px; font-size:.74rem;
         background:#FFF4E5; color:#B26A00; border:1px solid #F5C27A;}
@@ -103,6 +110,17 @@ table.tab tr:first-child {height: 1px;}
 .st-key-p1a table.tab, .st-key-p2b table.tab {font-size: .86rem;}
 .st-key-p1a td.promo {font-size: .8rem;} .st-key-p1a .pill {font-size: .76rem; padding: 1px 7px;}
 .block-container {padding-bottom: .6rem !important;}
+/* Tarjetas de gráficas con borde más marcado */
+.st-key-d1a, .st-key-d1b, .st-key-d2a, .st-key-d2b, .st-key-d2c,
+.st-key-p1a, .st-key-p1b, .st-key-p2a, .st-key-p2b, .st-key-p2c,
+[class*="st-key-kpi_"] {
+    border: 2px solid #8F99A6 !important;
+}
+/* Fila de "Oferta por grupo" + simulador: la tarjeta crece con la tabla en lugar de que la tabla se desborde */
+.st-key-p1a, .st-key-p1b {height: auto !important; min-height: max(400px, calc(100vh - 205px)) !important;}
+.st-key-p1a > .stElementContainer:has(table.tab) {flex: 0 0 auto !important;}
+.st-key-p1a .stElementContainer div:has(table.tab), .st-key-p1a table.tab {height: auto !important;}
+.st-key-p1a td:first-child {white-space: normal;}
 </style>""", unsafe_allow_html=True)
 
 CFG = {'displayModeBar': False}
@@ -121,7 +139,8 @@ def kpi(col, valor, etiqueta, sufijo='', ayuda=None, delta=None, menos_es_mejor=
     elif delta is not None and pd.notna(delta):
         bueno = (delta < 0) if menos_es_mejor else (delta > 0)
         d = f"<span class='kpi-d {'sube' if bueno else 'baja'}'>{'▲' if delta > 0 else '▼'} {delta:+.1%}</span>"
-    with col.container(border=True):
+    # La key da a cada tarjeta de KPI la clase st-key-kpi_..., que usa el CSS para el borde
+    with col.container(border=True, key='kpi_' + ''.join(ch for ch in etiqueta if ch.isalnum())):
         st.markdown(f"<div class='kpi-v'>{valor}<span class='kpi-s'>{sufijo}</span>{d}</div>"
                     f"<div class='kpi-l'>{etiqueta}</div>", unsafe_allow_html=True, help=ayuda)
 
@@ -256,7 +275,7 @@ if tablero.startswith('Descriptivo'):
     def var(c):
         return (k[c] / kp[c] - 1) if kp else None
 
-    st.markdown('### Tablero descriptivo: ¿cómo van las ventas de DanuStore?')
+    st.markdown('### Pulso de ventas: dónde, cuándo y cuánto compran nuestros clientes')
     filtros_txt = ' · '.join(x for x in [f_region if f_region != 'Todas' else '', f_cat if f_cat != 'Todas' else '',
                                           f_temp if f_temp != 'Todas' else ''] if x)
     st.caption(f'Ventas {anio}' + (f' comparadas contra {anio - 1}' if kp else '')
@@ -373,7 +392,7 @@ if tablero.startswith('Descriptivo'):
 # =====================================================================
 clientes, META = cargar_predictivo()
 if clientes is None:
-    st.markdown('### Tablero predictivo: ¿a quién, qué y con qué promoción?')
+    st.markdown('### Plan de campañas: a quién contactar, qué ofrecer y con qué promoción')
     st.info('Faltan los resultados de los modelos (data/clientes.parquet y data/meta.json). Se generan al correr el '
             'notebook notebooks/Evidencia_2_Equipo5_v2_tablero.ipynb; cópialos a la carpeta data/ y da clic en Rerun.')
     st.stop()
@@ -426,7 +445,7 @@ seg_activo = f_seg if f_seg != 'Todos' else segmento_clic()
 sel = base if seg_activo is None else base[base['segmento'] == seg_activo]
 tk_sel = TICKETS[TICKETS['client_id'].isin(sel.index)]
 
-st.markdown('### Tablero predictivo: ¿a quién, qué y con qué promoción?')
+st.markdown('### Plan de campañas: a quién contactar, qué ofrecer y con qué promoción')
 st.caption(f'Ventas {META["periodo"]} · Grupos: modelo GMM · Recomendación: {METODO_CORTO.get(METODO, METODO)}'
            + (f' · Viendo: **{corto(seg_activo)}**' if seg_activo else ''))
 
@@ -460,7 +479,7 @@ with a1.container(border=True, key='p1a'):
                         f'{grupo_es(g)} {v:.0%}</span>' for g, v in top.items())
         estilo_fila = '' if seg_activo in (None, s) else 'style="opacity:.4"'
         filas += (f'<tr {estilo_fila}><td><span class="dot" style="background:{COLOR[s]}"></span><b>{corto(s)}</b>'
-                  f'<br><span style="color:#888;font-size:.7rem">{n_seg[s]:,} clientes</span></td>'
+                  f'<br><span style="color:#888;font-size:.7rem">{s} · {n_seg[s]:,} clientes</span></td>'
                   f'<td class="promo" title="{promo[s]}">{PROMO_CORTA.get(s, promo[s])}</td>'
                   f'<td class="pills">{pills}</td></tr>')
     st.markdown('<table class="tab"><tr><th>Grupo</th><th>Promoción</th><th>Top 3 productos (% del grupo)</th></tr>'
@@ -522,6 +541,10 @@ with c1.container(border=True, key='p2a'):
         textposition='outside', cliponaxis=False,
         hovertemplate='%{y}: %{x:.1f}% de los clientes<extra></extra>'))
     fig.update_xaxes(ticksuffix='%', range=[0, dist.max() * 100 * 1.65], showgrid=False)
+    # Etiqueta de dos renglones: nombre nuevo y, abajo, la descripción (el clic sigue usando el nombre)
+    fig.update_yaxes(tickvals=[corto(s) for s in dist.index],
+                     ticktext=[f'<b>{corto(s)}</b><br><span style="font-size:10px;color:#888">{s}</span>'
+                               for s in dist.index])
     st.plotly_chart(estilo(fig, None), height='stretch', on_select='rerun', selection_mode='points',
                     key='graf_grupos', config=CFG)
 
@@ -545,7 +568,7 @@ with c2.container(border=True, key='p2b'):
             continue
         p = perf.loc[s]
         estilo_fila = '' if seg_activo in (None, s) else 'style="opacity:.4"'
-        filas += (f'<tr {estilo_fila}><td><span class="dot" style="background:{COLOR[s]}"></span><b>{corto(s)}</b></td>'
+        filas += (f'<tr {estilo_fila}><td><span class="dot" style="background:{COLOR[s]}"></span>{nombre_y_desc(s)}</td>'
                   + celda(p.ultima, f'{p.ultima:.0f} días', ref['ultima'], False)
                   + celda(p.compras, f'{p.compras:.0f}', ref['compras'], True)
                   + celda(p.gasto, f'${p.gasto:,.0f}', ref['gasto'], True)
