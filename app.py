@@ -32,6 +32,38 @@ PROMO_CORTA = {'Sensibles al descuento': '3x2 o 2ª pieza al 50% con monto míni
                'Alto ticket, calzado': 'Lanzamientos y paquetes de calzado premium',
                'Casual y accesorios, bajo ticket': 'Accesorio a precio especial con prenda',
                'Fitness, baja frecuencia': 'Paquete fitness: prenda + calzado'}
+# Simulador: la promoción de cada grupo y cómo mueve la venta.
+#   tipo 'descuento'    -> cambia el gasto por compra (se cambia descuento por 3x2)
+#   tipo 'compra_extra' -> quien acepta hace 1 compra más en el trimestre, con el descuento de la promoción
+#   tipo 'frecuencia'   -> quien se inscribe compra más seguido; los puntos cuestan un % de lo que compra
+#   tipo 'ticket'       -> quien acepta gasta más por compra (paquete o accesorio agregado)
+SIM = {
+    'Sensibles al descuento': dict(
+        promo='3x2', tipo='descuento',
+        sliders=[('% de clientes que pasan a 3x2', 0, 100, 30, 5), ('Descuento efectivo del 3x2 (%)', 0, 20, 8, 1)],
+        supuesto='mismas piezas por compra; solo cambia el descuento.'),
+    'Posible pérdida': dict(
+        promo='cupón de regreso', tipo='compra_extra',
+        sliders=[('% de clientes que regresan con el cupón', 0, 50, 15, 5), ('Valor del cupón (% de la compra)', 0, 30, 10, 1)],
+        supuesto='cada cliente que regresa hace 1 compra en el trimestre con su gasto típico, menos el cupón.'),
+    'Leales frecuentes': dict(
+        promo='puntos y acceso anticipado', tipo='frecuencia',
+        sliders=[('% de clientes que usan el programa', 0, 100, 40, 5), ('Compras extra por cliente (%)', 0, 30, 10, 1)],
+        costo=0.03,
+        supuesto='sin descuento; los puntos cuestan 3% de lo que compran los inscritos.'),
+    'Alto ticket, calzado': dict(
+        promo='paquete de calzado premium', tipo='ticket',
+        sliders=[('% de clientes que compran el paquete', 0, 100, 20, 5), ('Aumento del gasto con el paquete (%)', 0, 50, 25, 5)],
+        supuesto='el paquete sube el gasto de esa compra; mismas compras por trimestre.'),
+    'Casual y accesorios, bajo ticket': dict(
+        promo='accesorio a precio especial', tipo='ticket',
+        sliders=[('% de clientes que agregan el accesorio', 0, 100, 25, 5), ('Aumento del gasto por el accesorio (%)', 0, 40, 15, 5)],
+        supuesto='el accesorio se suma a la compra; mismas compras por trimestre.'),
+    'Fitness, baja frecuencia': dict(
+        promo='paquete fitness', tipo='compra_extra',
+        sliders=[('% de clientes que compran el paquete', 0, 50, 20, 5), ('Descuento del paquete (%)', 0, 30, 10, 1)],
+        supuesto='cada cliente que compra el paquete hace 1 compra extra en el trimestre, con el descuento del paquete.'),
+}
 METODO_CORTO = {'LightGBM': 'Modelo ML (LightGBM)', 'Filtrado colaborativo (ítems)': 'Filtrado colaborativo',
                 'Filtrado colaborativo (SVD)': 'Filtrado colaborativo', 'Popularidad': 'Lo más vendido'}
 MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -93,7 +125,7 @@ table.tab th {text-align:left; color:#777; font-weight:500; padding:3px; border-
 table.tab td {padding:4px 3px; border-bottom:1px solid #f0f0f0; vertical-align:middle;}
 table.tab td:first-child {white-space:nowrap;}
 td.bueno {background:#B9E4BC; color:#1B5E20; font-weight:600;}
-td.malo {background:#FDECEA; color:#C62828;}
+td.malo {background:#F8C9C4; color:#B71C1C; font-weight:600;}
 .badge {display:inline-block; padding:1px 8px; border-radius:10px; font-size:.74rem;
         background:#FFF4E5; color:#B26A00; border:1px solid #F5C27A;}
 .nota {font-size:.76rem; color:#555; background:#F4F7FB; border-radius:8px; padding:6px 9px;}
@@ -528,42 +560,65 @@ with a1.container(border=True, key='p1a'):
                    'diferencia entre grupos está en la **promoción**, no en el producto.')
 
 with a2.container(border=True, key='p1b'):
-    st.markdown('#### Simulador de campaña: cambiar descuento por 3x2')
+    titulo_sim = st.empty()  # el título depende del grupo elegido abajo
     s1, s2 = st.columns([1, 1.15])
     with s1:
         seg_sim = st.selectbox('Grupo', SEGMENTOS, index=SEGMENTOS.index(seg_activo) if seg_activo else 0,
                                format_func=corto)
-        pct = st.slider('% de clientes que pasan a 3x2', 0, 100, 30, 5) / 100
-        desc_3x2 = st.slider('Descuento efectivo del 3x2 (%)', 0, 20, 8) / 100
+        cfg = SIM[seg_sim]
+        i_seg = SEGMENTOS.index(seg_sim)
+        # Cada grupo tiene sus propios sliders (key distinta), así cada uno arranca con sus valores por defecto
+        pct, efecto = [st.slider(etq, mn, mx, val, paso, key=f'sim_{i_seg}_{j}') / 100
+                       for j, (etq, mn, mx, val, paso) in enumerate(cfg['sliders'])]
+    titulo_sim.markdown(f'#### Simulador de campaña: {cfg["promo"]} para {corto(seg_sim)}')
+    etiqueta_promo = f'Con {cfg["promo"]}'
     g = base[base['segmento'] == seg_sim]
     with s2:
         if g.empty:
             st.info('Este grupo no tiene clientes con los filtros actuales.')
         else:
-            hoy = g['ticket_promedio'].median()
-            desc_hoy = g['descuento_medio'].median()
-            precio_lista = hoy / (1 - desc_hoy)
-            nuevo = hoy + pct * (precio_lista * (1 - desc_3x2) - hoy)
-            compras_trimestre = len(g) * g['compras_trim'].median()
-            venta_hoy, venta_nueva = hoy * compras_trimestre, nuevo * compras_trimestre
+            hoy = g['ticket_promedio'].median()                 # gasto por compra típico
+            compras_hoy = len(g) * g['compras_trim'].median()   # compras del grupo por trimestre
+            venta_hoy = hoy * compras_hoy
+            if cfg['tipo'] == 'descuento':
+                precio_lista = hoy / (1 - g['descuento_medio'].median())
+                ticket_nuevo = hoy + pct * (precio_lista * (1 - efecto) - hoy)
+                compras_nuevas = compras_hoy
+                venta_nueva = ticket_nuevo * compras_nuevas
+            elif cfg['tipo'] == 'compra_extra':
+                ticket_nuevo = hoy
+                compras_nuevas = compras_hoy + pct * len(g)
+                venta_nueva = venta_hoy + pct * len(g) * hoy * (1 - efecto)
+            elif cfg['tipo'] == 'frecuencia':
+                ticket_nuevo = hoy
+                compras_nuevas = compras_hoy * (1 + pct * efecto)
+                venta_nueva = venta_hoy * (1 + pct * efecto) - pct * venta_hoy * (1 + efecto) * cfg['costo']
+            else:  # 'ticket'
+                ticket_nuevo = hoy * (1 + pct * efecto)
+                compras_nuevas = compras_hoy
+                venta_nueva = ticket_nuevo * compras_nuevas
             m = st.columns(2)
-            m[0].metric('Gasto/compra hoy', f'${hoy:,.0f}')
-            m[1].metric('Con 3x2', f'${nuevo:,.0f}', f'{nuevo / hoy - 1:+.1%}')
-            fig = go.Figure(go.Bar(x=['Venta hoy', 'Con 3x2'], y=[venta_hoy / 1e6, venta_nueva / 1e6],
+            if cfg['tipo'] in ('descuento', 'ticket'):
+                m[0].metric('Gasto/compra hoy', f'${hoy:,.0f}')
+                m[1].metric(etiqueta_promo, f'${ticket_nuevo:,.0f}', f'{ticket_nuevo / hoy - 1:+.1%}')
+            else:
+                m[0].metric('Compras/trim. hoy', f'{compras_hoy:,.0f}')
+                m[1].metric(etiqueta_promo, f'{compras_nuevas:,.0f}', f'{compras_nuevas / compras_hoy - 1:+.1%}')
+            fig = go.Figure(go.Bar(x=['Venta hoy', etiqueta_promo], y=[venta_hoy / 1e6, venta_nueva / 1e6],
                                    marker_color=['#C9CED6', COLOR[seg_sim]],
                                    text=[f'${venta_hoy / 1e6:,.2f} M', f'${venta_nueva / 1e6:,.2f} M'],
                                    textposition='outside', cliponaxis=False,
                                    hovertemplate='%{x}: $%{y:,.2f} M por trimestre<extra></extra>'))
-            fig.update_yaxes(visible=False, range=[0, venta_nueva / 1e6 * 1.3])
+            fig.update_yaxes(visible=False, range=[0, max(venta_hoy, venta_nueva) / 1e6 * 1.3])
             st.plotly_chart(estilo(fig, 235), config=CFG)
             st.caption(f'Venta extra del grupo por trimestre: **{(venta_nueva - venta_hoy) / 1e3:+,.0f} mil $**')
     if not g.empty:
         en_ab = (g['experimento_3x2'] != 'No participa').sum()
-        nota = ('✓ Grupo estable' if seg_sim in ESTABLES else 'Grupo poco estable') + ' · validar con prueba A/B'
-        if en_ab:
-            nota += f' ({en_ab:,} clientes ya asignados)'
-        st.markdown(f'<span class="badge">{nota}</span> <span style="font-size:.72rem;color:#888">Supuesto: mismas '
-                    'piezas por compra (el descuento no cambia el volumen).</span>', unsafe_allow_html=True)
+        nota = ('✓ Grupo estable' if seg_sim in ESTABLES else 'Grupo poco estable')
+        nota += (f' · validar con prueba A/B ({en_ab:,} clientes ya asignados)' if en_ab
+                 else ' · validar con un piloto antes de lanzar')
+        st.markdown(f'<span class="badge">{nota}</span> <span style="font-size:.72rem;color:#888">Supuesto: '
+                    f'{cfg["supuesto"]}</span>', unsafe_allow_html=True)
 
 # ---- Fila 2: grupos | perfil | modelo ML ----
 c1, c2, c3 = st.columns([1, 1.2, 1])
